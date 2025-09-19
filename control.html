@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Control de Boilers IoT</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="styles.css" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"/>
+
+  <style>
+    :root[data-theme="dark"]{ --bg:#0b0d10; --text:#e6eef2; --muted:#b7c1cb; --surface-grad:linear-gradient(180deg, rgba(183,58,119,.08), rgba(43,201,200,.08)); --ring:rgba(43,169,200,.45) }
+    [data-theme="dark"] body{
+      background:
+        radial-gradient(1200px 600px at 100% 0%, rgba(43,200,200,.10), transparent 60%),
+        radial-gradient(900px 500px at 0% 100%, rgba(55,9,54,.20), transparent 60%),
+        #0b0d10; color:var(--text)
+    }
+    [data-theme="dark"] .card{ background:#0f1317; background-image:var(--surface-grad) }
+    [data-theme="dark"] .form-control, [data-theme="dark"] .form-select{ background:#0f1317; color:var(--text); border-color:#24313b }
+    [data-theme="dark"] .table{ --tbl-border:#1f2a33; --tbl-hover: rgba(43,200,200,.12) }
+    [data-theme="dark"] .badge.bg-primary{ color:#041d23 }
+  </style>
+</head>
+<body class="d-flex flex-column min-vh-100">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="index.html"><i class="bi bi-thermometer-sun me-2"></i>IoT Boiler Manager</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto align-items-lg-center">
+          <li class="nav-item"><a class="nav-link" href="index.html"><i class="bi bi-house-door me-1"></i> Administración</a></li>
+          <li class="nav-item"><a class="nav-link" href="monitor.html"><i class="bi bi-graph-up me-1"></i> Monitoreo</a></li>
+          <li class="nav-item"><a class="nav-link active" href="control.html"><i class="bi bi-toggle-on me-1"></i> Control</a></li>
+          <li class="nav-item ms-lg-3">
+            <button id="themeToggle" class="btn btn-outline-light btn-sm">
+              <i class="bi bi-moon-stars me-1"></i><span>Oscuro</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container main-container flex-grow-1">
+    <div class="row justify-content-center">
+      <div class="col-lg-8 col-md-10 col-12">
+        <div class="d-flex align-items-center mb-4">
+          <div class="me-3"><i class="bi bi-toggle-on display-6 text-primary"></i></div>
+          <div>
+            <h1 class="mb-0">Control de Boilers</h1>
+            <p class="text-muted">Gestiona el estado de los boilers del sistema</p>
+          </div>
+        </div>
+
+        <!-- Buscador + Select -->
+        <div class="card mb-4">
+          <div class="card-body">
+            <div class="row g-3 align-items-end">
+              <div class="col-md-6">
+                <label for="boilerFilter" class="form-label fw-bold">Buscar:</label>
+                <input id="boilerFilter" type="text" class="form-control" placeholder="Ej. hab:101 boiler:2 status:piloto"/>
+              </div>
+              <div class="col-md-6">
+                <label for="boilerSelect" class="form-label fw-bold">Selecciona un boiler:</label>
+                <select id="boilerSelect" class="form-select">
+                  <option value="">Cargando boilers...</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel de control -->
+        <div id="boilerControl" class="d-none card mb-4">
+          <div class="card-header"><h5 class="mb-0">Control del Boiler</h5></div>
+          <div class="card-body">
+            <div class="row mb-4">
+              <div class="col-md-6">
+                <p><strong>Identificador:</strong> <span id="selectedBoiler" class="badge bg-primary">-</span></p>
+                <p><strong>Habitante:</strong> <span id="boilerHabitante">-</span></p>
+              </div>
+              <div class="col-md-6">
+                <p><strong>Estado actual:</strong> <span id="currentStatus" class="status-badge">-</span></p>
+              </div>
+            </div>
+            <h6 class="mb-3">Cambiar estado:</h6>
+            <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+              <button id="btnOn" class="btn btn-success control-btn flex-fill" onclick="setStatus(this,'prendido')" disabled>
+                <i class="bi bi-lightning-charge me-2"></i>Encender
+              </button>
+              <button id="btnPilot" class="btn btn-warning control-btn flex-fill" onclick="setStatus(this,'piloto')" disabled>
+                <i class="bi bi-fire me-2"></i>Modo Piloto
+              </button>
+              <button id="btnOff" class="btn btn-danger control-btn flex-fill" onclick="setStatus(this,'apagado')" disabled>
+                <i class="bi bi-power me-2"></i>Apagar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Estado de carga -->
+        <div id="loadingIndicator" class="text-center py-5">
+          <div class="spinner"></div>
+          <p class="mt-3">Cargando información del boiler...</p>
+          <button id="retryBtn" class="btn btn-outline-primary d-none" onclick="loadBoilers()">
+            <i class="bi bi-arrow-clockwise me-1"></i> Reintentar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-primary text-light py-4 mt-auto">
+    <div class="container-fluid">
+      <div class="row align-items-center">
+        <div class="col-md-6 text-center text-md-start mb-2 mb-md-0">
+          <i class="bi bi-c-circle"></i> 2025 IoT Boiler Manager
+        </div>
+        <div class="col-md-6 text-center text-md-end">
+          <span class="fst-italic">v3.1</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Tema
+    const themeBtn=document.getElementById('themeToggle');
+    function applyTheme(t){
+      document.documentElement.setAttribute('data-theme', t);
+      localStorage.setItem('theme', t);
+      themeBtn.innerHTML = t==='dark'
+        ? '<i class="bi bi-sun me-1"></i><span>Claro</span>'
+        : '<i class="bi bi-moon-stars me-1"></i><span>Oscuro</span>';
+    }
+    themeBtn.addEventListener('click', ()=> applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'));
+    (function(){ applyTheme(localStorage.getItem('theme')||'light'); })();
+
+    // App Control
+    const API_URL='https://68cd152cda4697a7f304ac06.mockapi.io/api/v1/boiler';
+    const boilerFilter=document.getElementById('boilerFilter');
+    const boilerSelect=document.getElementById('boilerSelect');
+    const boilerControl=document.getElementById('boilerControl');
+    const loadingIndicator=document.getElementById('loadingIndicator');
+    const retryBtn=document.getElementById('retryBtn');
+    const selectedBoiler=document.getElementById('selectedBoiler');
+    const boilerHabitante=document.getElementById('boilerHabitante');
+    const currentStatus=document.getElementById('currentStatus');
+    const actionButtons=['btnOn','btnPilot','btnOff'].map(id=>document.getElementById(id));
+
+    let boilers=[]; let activeBoiler=null;
+
+    function norm(v){ return String(v ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+    function iconFor(s){ s=String(s||'').toLowerCase(); if(s==='prendido')return'bi-lightning-charge-fill'; if(s==='piloto')return'bi-fire'; return'bi-power'; }
+
+    function showNotification(message, type='info'){
+      const n=document.createElement('div');
+      const bsType=(type==='success'?'success':type==='danger'?'danger':'info');
+      n.className=`alert alert-${bsType} alert-dismissible fade show position-fixed`;
+      n.style.cssText='top:20px; right:20px; z-index:1050; min-width:300px;';
+      n.innerHTML=`${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+      document.body.appendChild(n);
+      setTimeout(()=> n.parentNode && n.parentNode.removeChild(n), 5000);
+    }
+
+    function renderOptions(list, keepSelected=true){
+      const prev=keepSelected?boilerSelect.value:'';
+      boilerSelect.innerHTML='<option value="">Selecciona un boiler...</option>';
+      list.forEach(b=>{
+        const nice=(b.status||'-');
+        const label=`Boiler ${b.noboiler} (Hab. ${b.nohabitante}) - ${nice.charAt(0).toUpperCase()+nice.slice(1)}`;
+        const opt=document.createElement('option');
+        opt.value=b.id; opt.textContent=label; boilerSelect.appendChild(opt);
+      });
+      if(prev && list.some(b=>String(b.id)===String(prev))){ boilerSelect.value=prev; }
+    }
+
+    function applyFilter(){
+      const q=norm(boilerFilter.value).trim();
+      const tokens=q.split(/\s+/).filter(Boolean);
+      const filtered = tokens.length ? boilers.filter(b=>{
+        const f={ hab:norm(b.nohabitante), boiler:norm(b.noboiler), status:norm(b.status) };
+        return tokens.every(t=>{
+          if(t.startsWith('hab:')) return f.hab.includes(t.slice(4));
+          if(t.startsWith('boiler:')) return f.boiler.includes(t.slice(7));
+          if(t.startsWith('status:')) return f.status.includes(t.slice(7));
+          return [f.hab,f.boiler,f.status].some(v=>v.includes(t));
+        });
+      }) : boilers;
+      renderOptions(filtered);
+    }
+
+    async function loadBoilers(){
+      try{
+        retryBtn.classList.add('d-none');
+        loadingIndicator.classList.remove('d-none');
+        boilerControl.classList.add('d-none');
+        boilerSelect.innerHTML='<option value="">Cargando boilers...</option>';
+        const res=await fetch(API_URL);
+        boilers=await res.json();
+        boilers.sort((a,b)=> new Date(b.horario||0)-new Date(a.horario||0));
+        renderOptions(boilers, false);
+        loadingIndicator.classList.add('d-none');
+      }catch(e){
+        console.error('Error al cargar boilers:', e);
+        retryBtn.classList.remove('d-none');
+        showNotification('Error al cargar boilers','danger');
+      }
+    }
+
+    boilerFilter.addEventListener('input', applyFilter);
+
+    boilerSelect.addEventListener('change', ()=>{
+      const id=boilerSelect.value;
+      if(!id){
+        boilerControl.classList.add('d-none'); activeBoiler=null;
+        actionButtons.forEach(btn=> btn.disabled=true);
+        return;
+      }
+      loadingIndicator.classList.remove('d-none');
+      boilerControl.classList.add('d-none');
+      setTimeout(()=>{
+        activeBoiler=boilers.find(b=> String(b.id)===String(id));
+        if(!activeBoiler) return;
+        selectedBoiler.textContent=activeBoiler.noboiler;
+        boilerHabitante.textContent=activeBoiler.nohabitante;
+        const st=norm(activeBoiler.status);
+        currentStatus.innerHTML=`<span class="status-badge status-${st}"><i class="bi ${iconFor(st)}"></i>${activeBoiler.status || '-'}</span>`;
+        actionButtons.forEach(btn=> btn.disabled=false);
+        loadingIndicator.classList.add('d-none');
+        boilerControl.classList.remove('d-none');
+      },200);
+    });
+
+    async function setStatus(btn, status){
+      if(!activeBoiler) return;
+      const originalHTML=btn.innerHTML;
+      btn.disabled=true;
+      btn.innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Procesando...';
+      const prevStatus=activeBoiler.status;
+      const ns=norm(status);
+      currentStatus.innerHTML=`<span class="status-badge status-${ns}"><i class="bi ${iconFor(ns)}"></i>${status}</span>`;
+      try{
+        const payload={
+          nohabitante: activeBoiler.nohabitante,
+          noboiler: activeBoiler.noboiler,
+          status,
+          horario:new Date().toISOString()
+        };
+        await fetch(`${API_URL}/${activeBoiler.id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+        activeBoiler.status=status; activeBoiler.horario=payload.horario;
+        showNotification(`Estado del boiler ${activeBoiler.noboiler} actualizado a "${status}"`,'success');
+        const opt=boilerSelect.options[boilerSelect.selectedIndex];
+        if(opt){ const base=opt.textContent.split(' - ')[0]; const nice=status.charAt(0).toUpperCase()+status.slice(1); opt.textContent=`${base} - ${nice}`; }
+      }catch(e){
+        console.error('Error actualizar estado:', e);
+        showNotification('Error al actualizar el estado del boiler','danger');
+        const ps=norm(prevStatus||'');
+        currentStatus.innerHTML=`<span class="status-badge status-${ps}"><i class="bi ${iconFor(ps)}"></i>${prevStatus || '-'}</span>`;
+      }finally{
+        btn.disabled=false; btn.innerHTML=originalHTML;
+      }
+    }
+
+    loadBoilers();
+  </script>
+</body>
+</html>

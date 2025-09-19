@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Monitoreo de Boilers IoT</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="styles.css" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root[data-theme="dark"]{ --bg:#0b0d10; --text:#e6eef2; --muted:#b7c1cb; --surface-grad:linear-gradient(180deg, rgba(183,58,119,.08), rgba(43,201,200,.08)); --ring:rgba(43,169,200,.45) }
+    [data-theme="dark"] body{
+      background:
+        radial-gradient(1200px 600px at 100% 0%, rgba(43,200,200,.10), transparent 60%),
+        radial-gradient(900px 500px at 0% 100%, rgba(55,9,54,.20), transparent 60%),
+        #0b0d10; color:var(--text)
+    }
+    [data-theme="dark"] .card{ background:#0f1317; background-image:var(--surface-grad) }
+    [data-theme="dark"] .table{ --tbl-border:#1f2a33; --tbl-hover: rgba(43,200,200,.12) }
+    [data-theme="dark"] .badge.bg-primary{ color:#041d23 }
+    .chart-container{ height:340px }
+  </style>
+</head>
+<body class="d-flex flex-column min-vh-100">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="index.html"><i class="bi bi-thermometer-sun me-2"></i>IoT Boiler Manager</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto align-items-lg-center">
+          <li class="nav-item"><a class="nav-link" href="index.html"><i class="bi bi-house-door me-1"></i> Administración</a></li>
+          <li class="nav-item"><a class="nav-link active" href="monitor.html"><i class="bi bi-graph-up me-1"></i> Monitoreo</a></li>
+          <li class="nav-item"><a class="nav-link" href="control.html"><i class="bi bi-toggle-on me-1"></i> Control</a></li>
+          <li class="nav-item ms-lg-3">
+            <button id="themeToggle" class="btn btn-outline-light btn-sm">
+              <i class="bi bi-moon-stars me-1"></i><span>Oscuro</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container main-container">
+    <div class="d-flex align-items-center mb-4">
+      <div class="me-3"><i class="bi bi-graph-up display-6 text-primary"></i></div>
+      <div>
+        <h1 class="mb-0">Monitoreo de Boilers</h1>
+        <p class="text-muted">Estado en tiempo real e histórico del sistema</p>
+      </div>
+    </div>
+
+    <div class="row mb-4" id="statusCards">
+      <div class="col-md-12">
+        <div class="card">
+          <div class="card-body">
+            <h5 class="card-title">Resumen del sistema</h5>
+            <div class="loading">
+              <div class="spinner"></div>
+              <p class="mt-3">Cargando datos del sistema...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-lg-8">
+        <div class="card mb-4">
+          <div class="card-header"><h5 class="mb-0">Estados (conteo en últimos 10)</h5></div>
+          <div class="card-body">
+            <div class="chart-container"><canvas id="statusChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Últimos 10 registros</h5>
+            <span class="badge bg-primary" id="updateBadge">Actualizando...</span>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover table-sm mb-0">
+                <thead class="table-light">
+                  <tr><th>Boiler</th><th>Estado</th><th>Hora</th></tr>
+                </thead>
+                <tbody id="statusTable">
+                  <tr><td colspan="3" class="text-center py-4"><div class="spinner"></div><p class="mt-2">Cargando datos...</p></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h5 class="mb-0">Estadísticas</h5></div>
+          <div class="card-body">
+            <div class="d-flex justify-content-between mb-2"><span>Registros considerados:</span><strong id="totalBoilers">0</strong></div>
+            <div class="d-flex justify-content-between mb-2"><span>Última actualización:</span><strong id="lastUpdate">-</strong></div>
+            <div class="d-flex justify-content-between"><span>Registros mostrados:</span><strong>10</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-primary text-light py-4 mt-auto">
+    <div class="container-fluid">
+      <div class="row align-items-center">
+        <div class="col-md-6 text-center text-md-start mb-2 mb-md-0">
+          <i class="bi bi-c-circle"></i> 2025 IoT Boiler Manager
+        </div>
+        <div class="col-md-6 text-center text-md-end">
+          <span class="fst-italic">v3.1</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // ===== Tema
+    const themeBtn = document.getElementById('themeToggle');
+    function applyTheme(t){
+      document.documentElement.setAttribute('data-theme', t);
+      localStorage.setItem('theme', t);
+      themeBtn.innerHTML = t==='dark'
+        ? '<i class="bi bi-sun me-1"></i><span>Claro</span>'
+        : '<i class="bi bi-moon-stars me-1"></i><span>Oscuro</span>';
+    }
+    themeBtn.addEventListener('click', ()=> applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'));
+    (function(){ applyTheme(localStorage.getItem('theme')||'light'); })();
+
+    // ===== App Monitoreo
+    const API_URL='https://68cd152cda4697a7f304ac06.mockapi.io/api/v1/boiler';
+    const statusCards=document.getElementById('statusCards');
+    const statusTable=document.getElementById('statusTable');
+    const updateBadge=document.getElementById('updateBadge');
+    const totalBoilers=document.getElementById('totalBoilers');
+    const lastUpdate=document.getElementById('lastUpdate');
+    let chart, updateInterval;
+
+    function iconFor(s){ s=String(s||'').toLowerCase(); if(s==='prendido')return'bi-lightning-charge-fill'; if(s==='piloto')return'bi-fire'; return'bi-power'; }
+    function classFor(s){ return 'status-'+String(s||'').toLowerCase(); }
+
+    function drawCountsChart(counts){
+      const labels = ['Encendidos', 'Piloto', 'Apagados'];
+      const data = [counts.prendido, counts.piloto, counts.apagado];
+
+      // Colores legibles (respetan tu paleta aproximada)
+      const bg = ['rgba(43,200,200,.70)','rgba(122,26,77,.70)','rgba(224,96,144,.70)'];
+      const bd = ['rgba(43,200,200,1)','rgba(122,26,77,1)','rgba(224,96,144,1)'];
+
+      if(chart) chart.destroy();
+      chart = new Chart(document.getElementById('statusChart').getContext('2d'), {
+        type:'bar',
+        data:{ labels, datasets:[{ label:'Conteo por estado (últimos 10)', data, backgroundColor:bg, borderColor:bd, borderWidth:1 }]},
+        options:{
+          responsive:true, maintainAspectRatio:false,
+          scales:{ y:{ beginAtZero:true, precision:0 } },
+          plugins:{ legend:{ display:false } }
+        }
+      });
+    }
+
+    async function loadMonitorData(){
+      try{
+        const res=await fetch(API_URL);
+        let boilers=await res.json();
+
+        // Ordenar por fecha (si no hay 'horario', quedará al final)
+        boilers.sort((a,b)=> new Date(b.horario||0) - new Date(a.horario||0));
+
+        // Tomar últimos 10
+        const last10=boilers.slice(0,10);
+
+        // Estadísticas simples
+        const counts={
+          prendido:last10.filter(b=>(b.status||'').toLowerCase()==='prendido').length,
+          piloto:last10.filter(b=>(b.status||'').toLowerCase()==='piloto').length,
+          apagado:last10.filter(b=>(b.status||'').toLowerCase()==='apagado').length
+        };
+
+        totalBoilers.textContent=last10.length;
+        lastUpdate.textContent=new Date().toLocaleTimeString('es-MX');
+
+        // Cards superiores
+        statusCards.innerHTML=`
+          <div class="col-md-4 mb-3 mb-md-0"><div class="card dashboard-card"><h3 class="text-success"><i class="bi bi-lightning-charge-fill me-2"></i>${counts.prendido}</h3><p>Encendidos</p></div></div>
+          <div class="col-md-4 mb-3 mb-md-0"><div class="card dashboard-card"><h3 class="text-warning"><i class="bi bi-fire me-2"></i>${counts.piloto}</h3><p>En modo piloto</p></div></div>
+          <div class="col-md-4"><div class="card dashboard-card"><h3 class="text-danger"><i class="bi bi-power me-2"></i>${counts.apagado}</h3><p>Apagados</p></div></div>`;
+
+        // Tabla últimos 10
+        statusTable.innerHTML='';
+        if(last10.length===0){
+          statusTable.innerHTML=`<tr><td colspan="3" class="text-center py-4 text-muted"><i class="bi bi-inbox display-6 d-block mb-2"></i>No hay registros de boilers</td></tr>`;
+        }else{
+          last10.forEach(b=>{
+            const st=String(b.status||'').toLowerCase();
+            statusTable.innerHTML+=`
+              <tr>
+                <td><strong>Boiler ${b.noboiler}</strong><br><small class="text-muted">Habitante ${b.nohabitante}</small></td>
+                <td><span class="status-badge ${classFor(st)}"><i class="bi ${iconFor(st)}"></i>${st || '-'}</span></td>
+                <td>${b.horario ? new Date(b.horario).toLocaleTimeString('es-MX') : '-'}<br>
+                    <small class="text-muted">${b.horario ? new Date(b.horario).toLocaleDateString('es-MX') : ''}</small></td>
+              </tr>`;
+          });
+        }
+
+        // === Gráfica de 3 barras (conteos) ===
+        drawCountsChart(counts);
+
+        updateBadge.textContent=new Date().toLocaleTimeString('es-MX');
+      }catch(e){
+        console.error('Error monitoreo:', e);
+        statusCards.innerHTML=`<div class="col-12"><div class="alert alert-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Error al cargar los datos del sistema</div></div>`;
+        statusTable.innerHTML=`<tr><td colspan="3" class="text-center py-4 text-danger"><i class="bi bi-exclamation-triangle-fill display-6 d-block mb-2"></i>Error al cargar los datos</td></tr>`;
+        if(chart){ chart.destroy(); chart=null; }
+      }
+    }
+
+    function startAutoUpdate(){ loadMonitorData(); updateInterval=setInterval(loadMonitorData,2000); }
+    function stopAutoUpdate(){ if(updateInterval) clearInterval(updateInterval); }
+    document.addEventListener('DOMContentLoaded', startAutoUpdate);
+    window.addEventListener('beforeunload', stopAutoUpdate);
+  </script>
+</body>
+</html>
+

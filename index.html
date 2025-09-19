@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Administración de Boilers IoT</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="styles.css" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"/>
+
+  <style>
+    :root[data-theme="dark"]{
+      --bg:#0b0d10; --text:#e6eef2; --muted:#b7c1cb;
+      --surface-grad:linear-gradient(180deg, rgba(183,58,119,.08), rgba(43,201,200,.08));
+      --ring:rgba(43,169,200,.45)
+    }
+    [data-theme="dark"] body{
+      background:
+        radial-gradient(1200px 600px at 100% 0%, rgba(43,200,200,.10), transparent 60%),
+        radial-gradient(900px 500px at 0% 100%, rgba(55,9,54,.20), transparent 60%),
+        #0b0d10; color:var(--text)
+    }
+    [data-theme="dark"] .card{ background:#0f1317; background-image:var(--surface-grad) }
+    [data-theme="dark"] .table{ --tbl-border:#1f2a33; --tbl-hover: rgba(43,200,200,.12) }
+    [data-theme="dark"] .form-control, [data-theme="dark"] .form-select{ background:#0f1317; color:var(--text); border-color:#24313b }
+    [data-theme="dark"] .form-control::placeholder{ color:#7d8a97 }
+    [data-theme="dark"] .badge.bg-primary{ color:#041d23 }
+  </style>
+</head>
+<body class="d-flex flex-column min-vh-100">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="index.html">
+        <i class="bi bi-thermometer-sun me-2"></i>IoT Boiler Manager
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto align-items-lg-center">
+          <li class="nav-item"><a class="nav-link active" href="index.html"><i class="bi bi-house-door me-1"></i> Administración</a></li>
+          <li class="nav-item"><a class="nav-link" href="monitor.html"><i class="bi bi-graph-up me-1"></i> Monitoreo</a></li>
+          <li class="nav-item"><a class="nav-link" href="control.html"><i class="bi bi-toggle-on me-1"></i> Control</a></li>
+          <li class="nav-item ms-lg-3">
+            <button id="themeToggle" class="btn btn-outline-light btn-sm">
+              <i class="bi bi-moon-stars me-1"></i><span>Oscuro</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container main-container">
+    <div class="d-flex align-items-center mb-4">
+      <div class="me-3"><i class="bi bi-gear-fill display-6 text-primary"></i></div>
+      <div>
+        <h1 class="mb-0">Administración de Boilers</h1>
+        <p class="text-muted">Gestiona el inventario de boilers del sistema</p>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-header"><h5 class="mb-0">Agregar/Editar Boiler</h5></div>
+      <div class="card-body">
+        <form id="boilerForm">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="nohabitante" class="form-label">Número de habitante</label>
+              <input type="number" id="nohabitante" class="form-control" placeholder="Ej: 101" required/>
+            </div>
+            <div class="col-md-4">
+              <label for="noboiler" class="form-label">Número de boiler</label>
+              <input type="number" id="noboiler" class="form-control" placeholder="Ej: 1" required/>
+            </div>
+            <div class="col-md-4">
+              <label for="status" class="form-label">Estado</label>
+              <select id="status" class="form-select">
+                <option value="apagado">Apagado</option>
+                <option value="prendido">Encendido</option>
+                <option value="piloto">Modo Piloto</option>
+              </select>
+            </div>
+          </div>
+          <div class="mt-4 d-flex align-items-center">
+            <button id="submitBtn" type="submit" class="btn btn-primary me-2">
+              <i class="bi bi-check-circle me-1"></i> Guardar
+            </button>
+            <button type="reset" class="btn btn-outline-secondary" onclick="resetForm()">
+              <i class="bi bi-x-circle me-1"></i> Cancelar
+            </button>
+            <span id="formMessage" class="ms-3"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+      <div class="input-group" style="max-width: 380px;">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input id="searchInput" type="text" class="form-control"
+          placeholder="Buscar (ej. hab:101 boiler:2 status:prendido)"/>
+      </div>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <label for="limitSelect" class="mb-0 text-muted">Mostrar:</label>
+        <select id="limitSelect" class="form-select form-select-sm" style="width: 120px;">
+          <option value="5">Últimos 5</option>
+          <option value="10" selected>Últimos 10</option>
+          <option value="25">Últimos 25</option>
+          <option value="all">Todos</option>
+        </select>
+        <button class="btn btn-sm btn-outline-primary" onclick="fetchBoilers(true)">
+          <i class="bi bi-arrow-clockwise me-1"></i> Actualizar
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Lista de Boilers</h5>
+      </div>
+      <div class="card-body">
+        <div id="tableError" class="alert alert-danger d-none">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>
+          Error al cargar los datos.
+          <button class="btn btn-sm btn-light ms-2" onclick="fetchBoilers(true)">
+            <i class="bi bi-arrow-repeat me-1"></i>Reintentar
+          </button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover" id="boilerTable">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Habitante</th>
+                <th>Boiler</th>
+                <th>Estado</th>
+                <th>Última actualización</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td colspan="6" class="text-center py-4">
+                  <div class="spinner"></div>
+                  <p class="mt-2">Cargando datos...</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="shownCount" class="text-end text-muted small mt-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-primary text-light py-4 mt-auto">
+    <div class="container-fluid">
+      <div class="row align-items-center">
+        <div class="col-md-6 text-center text-md-start mb-2 mb-md-0">
+          <i class="bi bi-c-circle"></i> 2025 IoT Boiler Manager
+        </div>
+        <div class="col-md-6 text-center text-md-end">
+          <span class="fst-italic">v3.1</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // ===== Tema
+    const themeBtn = document.getElementById('themeToggle');
+    function applyTheme(t){
+      document.documentElement.setAttribute('data-theme', t);
+      localStorage.setItem('theme', t);
+      themeBtn.innerHTML = t==='dark'
+        ? '<i class="bi bi-sun me-1"></i><span>Claro</span>'
+        : '<i class="bi bi-moon-stars me-1"></i><span>Oscuro</span>';
+    }
+    themeBtn.addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'));
+    (function(){ applyTheme(localStorage.getItem('theme')||'light'); })();
+
+    // ===== App
+    const API_URL = 'https://68cd152cda4697a7f304ac06.mockapi.io/api/v1/boiler';
+    const form = document.getElementById('boilerForm');
+    const tableBody = document.querySelector('#boilerTable tbody');
+    const formMessage = document.getElementById('formMessage');
+    const submitBtn = document.getElementById('submitBtn');
+    const tableError = document.getElementById('tableError');
+    const searchInput = document.getElementById('searchInput');
+    const limitSelect = document.getElementById('limitSelect');
+    const shownCount = document.getElementById('shownCount');
+
+    let editId = null;
+    let allData = [];
+
+    function norm(v){ return String(v ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    function iconFor(status){
+      const s = String(status||'').toLowerCase();
+      if (s==='prendido') return 'bi-lightning-charge-fill';
+      if (s==='piloto')   return 'bi-fire';
+      return 'bi-power';
+    }
+    function showAlert(message, type) {
+      const el = document.createElement('div');
+      el.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+      el.style.cssText = 'top:20px; right:20px; z-index:1050; min-width:300px;';
+      el.innerHTML = `${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+      document.body.appendChild(el);
+      setTimeout(()=> el.parentNode && el.parentNode.removeChild(el), 5000);
+    }
+
+    async function fetchBoilers(force=false){
+      tableError.classList.add('d-none');
+      try{
+        if (force || allData.length===0){
+          const res = await fetch(API_URL);
+          allData = await res.json();
+        }
+        renderTable();
+      }catch(err){
+        console.error(err);
+        tableError.classList.remove('d-none');
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="6" class="text-center py-4 text-danger">
+              <i class="bi bi-exclamation-triangle-fill display-4 d-block mb-2"></i>
+              Error al cargar los datos
+            </td>
+          </tr>`;
+      }
+    }
+
+    function renderTable(){
+      const sorted = [...allData].sort((a,b)=>{
+        const ha = a.horario ? new Date(a.horario).getTime() : 0;
+        const hb = b.horario ? new Date(b.horario).getTime() : 0;
+        if (hb !== ha) return hb - ha;
+        return (parseInt(b.id)||0) - (parseInt(a.id)||0);
+      });
+
+      const q = norm(searchInput.value).trim();
+      const tokens = q.split(/\s+/).filter(Boolean);
+
+      const filtered = tokens.length ? sorted.filter(b=>{
+        const f = { hab: norm(b.nohabitante), boiler: norm(b.noboiler), status: norm(b.status) };
+        return tokens.every(t=>{
+          if (t.startsWith('hab:')) return f.hab.includes(t.slice(4));
+          if (t.startsWith('boiler:')) return f.boiler.includes(t.slice(7));
+          if (t.startsWith('status:')) return f.status.includes(t.slice(7));
+          return [f.hab,f.boiler,f.status].some(v=>v.includes(t));
+        });
+      }) : sorted;
+
+      let limited = filtered;
+      const lv = limitSelect.value;
+      if (lv !== 'all'){ limited = filtered.slice(0, parseInt(lv,10)); }
+
+      tableBody.innerHTML = '';
+      if (limited.length===0){
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted">
+              <i class="bi bi-inbox display-4 d-block mb-2"></i>
+              No hay boilers que coincidan con la búsqueda
+            </td>
+          </tr>`;
+      }else{
+        limited.forEach(b=>{
+          const st = norm(b.status);
+          const statusClass = `status-${st}`;
+          const nice = b.status || '-';
+
+          tableBody.innerHTML += `
+            <tr>
+              <td>${b.id}</td>
+              <td>${b.nohabitante}</td>
+              <td>${b.noboiler}</td>
+              <td>
+                <span class="status-badge ${statusClass}">
+                  <i class="bi ${iconFor(st)}"></i>${nice}
+                </span>
+              </td>
+              <td>${b.horario ? new Date(b.horario).toLocaleString('es-MX') : '-'}</td>
+              <td>
+                <button class="btn btn-sm btn-outline-primary me-1" onclick="editBoiler('${b.id}')">
+                  <i class="bi bi-pencil-square"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteBoiler('${b.id}')">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </td>
+            </tr>`;
+        });
+      }
+      shownCount.textContent = `Mostrando ${limited.length} de ${filtered.length} (total: ${allData.length})`;
+    }
+
+    async function editBoiler(id){
+      try{
+        const res = await fetch(`${API_URL}/${id}`);
+        const b = await res.json();
+        document.getElementById('nohabitante').value = b.nohabitante;
+        document.getElementById('noboiler').value = b.noboiler;
+        document.getElementById('status').value = norm(b.status);
+        editId = id;
+        formMessage.textContent = `Editando boiler ${b.noboiler}`;
+        formMessage.className = 'ms-3 text-primary';
+        submitBtn.innerHTML = '<i class="bi bi-save me-1"></i> Actualizar';
+        document.getElementById('boilerForm').scrollIntoView({ behavior:'smooth' });
+      }catch(e){
+        console.error(e);
+        showAlert('Error al cargar los datos del boiler', 'danger');
+      }
+    }
+
+    async function deleteBoiler(id){
+      if (!confirm('¿Eliminar este boiler?')) return;
+      try{
+        await fetch(`${API_URL}/${id}`, { method:'DELETE' });
+        showAlert('Boiler eliminado correctamente', 'success');
+        allData = allData.filter(x=> String(x.id)!==String(id));
+        renderTable();
+      }catch(e){
+        console.error(e);
+        showAlert('Error al eliminar el boiler', 'danger');
+      }
+    }
+
+    function resetForm(){
+      editId = null;
+      formMessage.textContent = '';
+      formMessage.className = 'ms-3';
+      submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Guardar';
+    }
+
+    form.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const payload = {
+        nohabitante: document.getElementById('nohabitante').value,
+        noboiler: document.getElementById('noboiler').value,
+        status: document.getElementById('status').value,
+        horario: new Date().toISOString()
+      };
+      try{
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Guardando...';
+        if (editId){
+          await fetch(`${API_URL}/${editId}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+          showAlert('Boiler actualizado correctamente', 'success');
+          await fetchBoilers(true);
+        }else{
+          const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+          const created = await res.json();
+          allData.unshift(created);
+          showAlert('Boiler agregado correctamente', 'success');
+          renderTable();
+        }
+        form.reset(); resetForm();
+      }catch(e){
+        console.error(e);
+        showAlert('Error al guardar el boiler', 'danger');
+      }finally{
+        submitBtn.disabled = false;
+      }
+    });
+
+    searchInput.addEventListener('input', renderTable);
+    limitSelect.addEventListener('change', renderTable);
+
+    fetchBoilers(true);
+  </script>
+</body>
+</html>
